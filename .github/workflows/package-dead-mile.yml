@@ -71,7 +71,7 @@ jobs:
             if [ -f "$f" ]; then cp -f "$f" staging/DEAD_MILE/"$f"; fi
           done
 
-          # Sanity checks for the paths declared by project.godot
+          # Final path checks for the paths declared by project.godot
           test -f staging/DEAD_MILE/autoload/game_state.gd
           test -f staging/DEAD_MILE/autoload/audio_manager.gd
           test -f staging/DEAD_MILE/scenes/main_menu.tscn
