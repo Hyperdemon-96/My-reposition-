@@ -476,8 +476,10 @@ func _ensure_fx_pools() -> void:
 func _claim_pooled(pool: Array, kind: String):
     for node in pool:
         if node != null and is_instance_valid(node) and not node.visible:
+            _forget_effect_entries(node as Node)
             return node
-    # Recycle oldest still tracked in _effects of this kind.
+    # Recycle the oldest active effect of this kind. Remove its previous
+    # lifetime record before the caller registers the new lifetime.
     var oldest: Node = null
     var oldest_ttl: float = 9999.0
     for entry in _effects:
@@ -487,6 +489,8 @@ func _claim_pooled(pool: Array, kind: String):
             if n != null and is_instance_valid(n) and ttl < oldest_ttl:
                 oldest_ttl = ttl
                 oldest = n
+    if oldest != null:
+        _forget_effect_entries(oldest)
     return oldest
 
 
@@ -644,6 +648,17 @@ func spawn_pickup(kind: String, pos: Vector3) -> void:
     add_child(pickup)
     var spawn_pos: Vector3 = Vector3(pos.x, 0.65, pos.z)
     pickup.setup(kind, spawn_pos)
+
+
+func _forget_effect_entries(node: Node) -> void:
+    # A pooled node must have exactly one active lifetime record. Without
+    # this cleanup, an older record can expire and hide a newly reused effect.
+    var i: int = _effects.size() - 1
+    while i >= 0:
+        var entry: Dictionary = _effects[i]
+        if entry.get("node") == node:
+            _effects.remove_at(i)
+        i -= 1
 
 
 func _push_effect(entry: Dictionary) -> void:
