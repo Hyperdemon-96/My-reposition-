@@ -1,0 +1,90 @@
+name: Build downloadable DEAD MILE project
+
+on:
+  push:
+    paths:
+      - ".github/workflows/package-dead-mile.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Rebuild structured Godot project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p staging
+          unzip -q DEAD_MILE_SAFE_POLISH.zip -d staging
+          test -f staging/DEAD_MILE/project.godot
+
+          # Project configuration, scenes, and root resources
+          cp -f project.godot staging/DEAD_MILE/project.godot
+          cp -f export_presets.cfg staging/DEAD_MILE/export_presets.cfg
+          cp -f icon.svg staging/DEAD_MILE/icon.svg
+          if [ -f icon.svg.import ]; then cp -f icon.svg.import staging/DEAD_MILE/icon.svg.import; fi
+          cp -f enemy.tscn staging/DEAD_MILE/scenes/enemy.tscn
+          cp -f main_menu.tscn staging/DEAD_MILE/scenes/main_menu.tscn
+          cp -f pickup.tscn staging/DEAD_MILE/scenes/pickup.tscn
+          cp -f world.tscn staging/DEAD_MILE/scenes/world.tscn
+
+          # Autoloads
+          cp -f audio_manager.gd staging/DEAD_MILE/autoload/audio_manager.gd
+          cp -f game_state.gd staging/DEAD_MILE/autoload/game_state.gd
+
+          # Enemy scripts
+          cp -f enemy.gd staging/DEAD_MILE/scripts/enemies/enemy.gd
+          cp -f enemy_model.gd staging/DEAD_MILE/scripts/enemies/enemy_model.gd
+          cp -f spawn_director.gd staging/DEAD_MILE/scripts/world/spawn_director.gd
+
+          # Player scripts
+          cp -f player.gd staging/DEAD_MILE/scripts/player/player.gd
+          cp -f player_model.gd staging/DEAD_MILE/scripts/player/player_model.gd
+
+          # World scripts
+          cp -f endless_terrain.gd staging/DEAD_MILE/scripts/world/endless_terrain.gd
+          cp -f environment_builder.gd staging/DEAD_MILE/scripts/world/environment_builder.gd
+          cp -f explosive_barrel.gd staging/DEAD_MILE/scripts/world/explosive_barrel.gd
+          cp -f pickup.gd staging/DEAD_MILE/scripts/world/pickup.gd
+          cp -f prop_factory.gd staging/DEAD_MILE/scripts/world/prop_factory.gd
+          cp -f world.gd staging/DEAD_MILE/scripts/world/world.gd
+
+          # UI and utility scripts
+          cp -f hud.gd staging/DEAD_MILE/scripts/ui/hud.gd
+          cp -f main_menu.gd staging/DEAD_MILE/scripts/ui/main_menu.gd
+          cp -f settings_panel.gd staging/DEAD_MILE/scripts/ui/settings_panel.gd
+          cp -f mesh_factory.gd staging/DEAD_MILE/scripts/util/mesh_factory.gd
+          cp -f ui_factory.gd staging/DEAD_MILE/scripts/util/ui_factory.gd
+
+          # Test/helper scripts retained in the project's tests folder
+          for f in fire.gd fx.gd gameplay.gd quality.gd shots.gd smoke.gd ui.gd; do
+            cp -f "$f" "staging/DEAD_MILE/tests/$f"
+          done
+
+          # Keep the current project documentation together with the game
+          for f in ASSET_MANIFEST.md CHANGELOG.md README.md README.txt TESTING_REPORT.md; do
+            if [ -f "$f" ]; then cp -f "$f" staging/DEAD_MILE/"$f"; fi
+          done
+
+          # Sanity checks for the paths declared by project.godot
+          test -f staging/DEAD_MILE/autoload/game_state.gd
+          test -f staging/DEAD_MILE/autoload/audio_manager.gd
+          test -f staging/DEAD_MILE/scenes/main_menu.tscn
+          test -f staging/DEAD_MILE/scripts/world/world.gd
+          test -f staging/DEAD_MILE/scripts/player/player.gd
+
+          cd staging
+          zip -qr "$GITHUB_WORKSPACE/DEAD_MILE_UPDATED_GODOT_PROJECT.zip" DEAD_MILE
+
+      - name: Upload Godot project ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: DEAD_MILE_UPDATED_GODOT_PROJECT
+          path: DEAD_MILE_UPDATED_GODOT_PROJECT.zip
+          if-no-files-found: error
+          retention-days: 7
